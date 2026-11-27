@@ -1,9 +1,9 @@
 // Offline cache: the app works without internet once it has been opened once.
-const VERSION = 'mo-v1';
+const VERSION = 'mo-v5';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/audio.js', 'js/speech.js', 'js/input.js', 'js/keyboard.js', 'js/hand.js',
-  'js/mic.js', 'js/lessons.js', 'js/songs.js', 'js/music.js', 'icons/icon-192.png', 'icons/icon-512.png',
+  'js/mic.js', 'js/update.js', 'js/lessons.js', 'js/songs.js', 'js/music.js', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 
 self.addEventListener('install', (e) => {

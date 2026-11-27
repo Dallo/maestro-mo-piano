@@ -2,6 +2,7 @@ import { Sound } from './audio.js';
 import { Speech } from './speech.js';
 import { Input } from './input.js';
 import { Mic } from './mic.js';
+import { APP_VERSION, autoUpdate, hardRefresh, latestVersion } from './update.js';
 import { Keyboard } from './keyboard.js';
 import { handSVG } from './hand.js';
 import { LESSONS, SONGS_UNLOCK_AFTER } from './lessons.js';
@@ -692,6 +693,15 @@ function parentScreen() {
       h('h3', {}, 'Added songs'), customList),
     h('section', {},
       h('h2', {}, '🧹 Progress'),
+      (() => {
+        const info = h('p', { class: 'muted' }, `App version ${APP_VERSION}. Checking for updates…`);
+        latestVersion().then((v) => {
+          info.textContent = v == null ? `App version ${APP_VERSION} (offline, can't check for updates).`
+            : v > APP_VERSION ? `App version ${APP_VERSION}: version ${v} is available. Tap Update app now.`
+            : `App version ${APP_VERSION}: up to date ✅`;
+        });
+        return h('div', {}, info, h('button', { class: 'btn', onclick: (e) => { e.target.textContent = 'Updating…'; hardRefresh(); } }, '⬇️ Update app now'));
+      })(),
       h('p', { class: 'muted' }, `Stars: ${totalStars()} · Stickers: ${store.stickers.length}`),
       h('button', { class: 'btn danger', onclick: () => {
         if (confirm('Erase all stars and stickers? (Added songs and settings are kept.)')) { store.lessons = {}; store.songs = {}; store.stickers = []; save(); parentScreen(); }
@@ -722,5 +732,9 @@ $('#start').addEventListener('click', async () => {
   } catch {}
 });
 
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
+
+// Show the version and update automatically when a newer one is online.
+$('#version').textContent = `Version ${APP_VERSION}`;
+autoUpdate((v) => { $('#version').textContent = `Updating to version ${v}…`; });
 updateBar();
