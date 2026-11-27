@@ -1,5 +1,5 @@
 // App version + self-update. Bump APP_VERSION here AND in /version.json on every release.
-export const APP_VERSION = 5;
+export const APP_VERSION = 6;
 
 const FILES = [
   'index.html', 'manifest.webmanifest', 'css/app.css', 'sw.js',
@@ -17,7 +17,7 @@ export async function hardRefresh() {
     // cache: 'reload' fetches from the server AND replaces the browser's cached copy.
     await Promise.all(FILES.map((f) => fetch(f, { cache: 'reload' }).catch(() => {})));
   } catch {}
-  location.replace(location.pathname + '?v=' + Date.now());
+  location.replace(location.pathname + '?v=' + Date.now() + location.hash); // keep #import links
 }
 
 // Returns the newest version on the server (or null when offline).

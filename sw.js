@@ -1,5 +1,5 @@
 // Offline cache: the app works without internet once it has been opened once.
-const VERSION = 'mo-v5';
+const VERSION = 'mo-v6';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/audio.js', 'js/speech.js', 'js/input.js', 'js/keyboard.js', 'js/hand.js',

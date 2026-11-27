@@ -737,4 +737,59 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.se
 // Show the version and update automatically when a newer one is online.
 $('#version').textContent = `Version ${APP_VERSION}`;
 autoUpdate((v) => { $('#version').textContent = `Updating to version ${v}…`; });
+
+/* ---------------- add-songs links ----------------
+   A link like  …/#import=<base64url JSON {songs:[{title, emoji, notes, hand, bpm, lyrics}]}>
+   adds songs to "Our songs" on this tablet only (the songs live in the link, not on the website). */
+function readImportLink() {
+  const m = /#import=([A-Za-z0-9_-]+)/.exec(location.hash);
+  if (!m) return null;
+  try {
+    const b64 = m[1].replace(/-/g, '+').replace(/_/g, '/');
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const data = JSON.parse(new TextDecoder().decode(bytes));
+    const songs = (data.songs || []).slice(0, 50).map((s) => ({
+      title: String(s.title || 'My song').slice(0, 40),
+      emoji: String(s.emoji || '🎼').slice(0, 4),
+      notes: String(s.notes || '').slice(0, 3000),
+      lyrics: String(s.lyrics || '').slice(0, 3000),
+      hand: s.hand === 'L' ? 'L' : 'R',
+      bpm: Math.min(200, Math.max(40, +s.bpm || 100)),
+      level: 2,
+    }));
+    songs.forEach((s) => parseMelody(s.notes, { hand: s.hand, lyrics: s.lyrics })); // throws if broken
+    return songs.length ? songs : null;
+  } catch (e) {
+    return { error: e.message || 'This song link is damaged.' };
+  }
+}
+
+function offerImport() {
+  const found = readImportLink();
+  if (!found) return;
+  const clearLink = () => history.replaceState(null, '', location.pathname + location.search);
+  const box = h('div', { class: 'importbox' });
+  if (found.error) {
+    box.append(h('p', {}, '❌ This song link has a problem: ' + found.error), h('button', { class: 'btn', onclick: () => { clearLink(); box.remove(); } }, 'OK'));
+  } else {
+    const have = new Set(store.custom.map((s) => s.title));
+    const fresh = found.filter((s) => !have.has(s.title));
+    box.append(
+      h('h2', {}, `🎼 Add ${found.length} song${found.length > 1 ? 's' : ''}?`),
+      h('ul', {}, ...found.map((s) => h('li', {}, `${s.emoji} ${s.title}${have.has(s.title) ? ' (already added)' : ''}`))),
+      h('div', { class: 'btns' },
+        h('button', { class: 'btn go', onclick: () => {
+          fresh.forEach((s, i) => store.custom.push({ ...s, id: 'c' + Date.now() + '-' + i }));
+          save();
+          clearLink();
+          box.innerHTML = '';
+          box.append(h('p', {}, fresh.length ? `✅ Added ${fresh.length} song${fresh.length > 1 ? 's' : ''}! They are in Songs → 🎼 Our songs.` : '✅ These songs were already added.'));
+          setTimeout(() => box.remove(), 4000);
+        } }, fresh.length ? '➕ Add songs' : 'OK'),
+        h('button', { class: 'btn', onclick: () => { clearLink(); box.remove(); } }, 'No thanks')));
+  }
+  $('#startscreen')?.append(box);
+}
+offerImport();
+window.addEventListener('hashchange', offerImport);
 updateBar();
