@@ -611,11 +611,14 @@ $('#start').addEventListener('click', async () => {
   Sound.ensure();
   Speech.init();
   $('#startscreen').remove();
-  try { if (!window.matchMedia('(display-mode: standalone)').matches) await document.documentElement.requestFullscreen?.(); } catch {}
-  try { await window.screen.orientation?.lock?.('landscape'); } catch {}
-  keepAwake();
-  Input.initMidi();
   home();
+  Input.initMidi();
+  keepAwake();
+  // Best effort only: never wait on these (some browsers leave the promise pending).
+  try {
+    const fs = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches ? null : document.documentElement.requestFullscreen?.();
+    Promise.resolve(fs).then(() => window.screen.orientation?.lock?.('landscape')).catch(() => {});
+  } catch {}
 });
 
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
