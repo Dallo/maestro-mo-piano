@@ -21,6 +21,12 @@ body:not(.with-kb) #kbwrap { display: none; }
 .iconbtn { font-size: 30px; background: #fff; border-radius: 16px; width: 56px; height: 48px; box-shadow: 0 3px 0 #d8d4ee; }
 .chip { background: #fff; padding: 8px 14px; border-radius: 999px; font-weight: 800; box-shadow: 0 2px 0 #e0ddf3; white-space: nowrap; }
 .chip.ok { background: #dcfce7; }
+.chip.warn { background: #fef3c7; cursor: pointer; }
+.help summary { font-weight: 800; cursor: pointer; margin: 12px 0 6px; }
+.help li { margin: 6px 0; }
+.diag table { border-collapse: collapse; margin: 8px 0; }
+.diag td { padding: 4px 12px 4px 0; border-bottom: 1px solid #eee; }
+.diag td:first-child { color: var(--muted); }
 .stars-chip { color: #e09f00; }
 
 #stage { overflow: auto; padding: 6px 18px; position: relative; }

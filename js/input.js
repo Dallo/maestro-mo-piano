@@ -18,31 +18,51 @@ export const Input = {
   emitOff(n, src) { [...offL].forEach((f) => f(n, src)); },
   _status() { [...statusL].forEach((f) => f(this)); },
 
-  async initMidi() {
+  outputs: [],
+  permission: 'unknown',
+  lastError: '',
+
+  // force: drop the old connection and scan for devices again (the "Connect keyboard" button).
+  async initMidi(force = false) {
     if (!navigator.requestMIDIAccess) {
-      this.midiError = 'This browser cannot use a USB keyboard. Please use Google Chrome.';
+      this.midiError = 'This browser cannot use a USB keyboard. Please open the app in Google Chrome.';
       this._status();
       return;
     }
     try {
-      // Reuse one MIDI access so key presses never arrive twice.
-      const first = !this._access;
-      this._access ||= await navigator.requestMIDIAccess({ sysex: false });
+      const st = await navigator.permissions?.query({ name: 'midi' });
+      this.permission = st?.state || 'unknown';
+    } catch { this.permission = 'unknown'; }
+    try {
+      if (force && this._access) {
+        this._access.onstatechange = null;
+        this._access.inputs.forEach((inp) => (inp.onmidimessage = null));
+        this._access = null;
+      }
+      // One MIDI access at a time, so key presses never arrive twice.
+      const fresh = !this._access;
+      if (fresh) this._access = await navigator.requestMIDIAccess({ sysex: false });
       const access = this._access;
       const bind = () => {
+        if (access !== this._access) return;
         this.devices = [];
         access.inputs.forEach((inp) => {
           inp.onmidimessage = (m) => this._msg(m);
+          inp.open?.().catch(() => {});
           this.devices.push(inp.name || 'USB keyboard');
         });
+        this.outputs = [];
+        access.outputs.forEach((o) => this.outputs.push(o.name || 'output'));
         this.midiConnected = this.devices.length > 0;
-        this.midiError = '';
+        this.midiError = this.midiConnected ? '' : 'NO_DEVICES';
+        this.permission = 'granted';
         this._status();
       };
-      if (first) access.onstatechange = bind;
-      bind(); // onmidimessage is a single handler per port, so rebinding never duplicates
+      if (fresh) access.onstatechange = bind;
+      bind();
     } catch (e) {
-      this.midiError = 'Keyboard access was blocked. Allow "MIDI devices" for this site in Chrome settings.';
+      this.lastError = `${e?.name || ''} ${e?.message || e}`.trim();
+      this.midiError = 'BLOCKED';
       this._status();
     }
   },

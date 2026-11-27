@@ -81,10 +81,16 @@ function updateBar() {
   $('#starcount').textContent = totalStars();
   const chip = $('#midi');
   if (Input.midiConnected) { chip.textContent = '🎹 Keyboard ready'; chip.className = 'chip ok'; }
+  else if (Input.midiError === 'BLOCKED') { chip.textContent = '⚠️ Keyboard blocked: tap'; chip.className = 'chip warn'; }
+  else if (Input.midiError && Input.midiError !== 'NO_DEVICES') { chip.textContent = '⚠️ Use Chrome'; chip.className = 'chip warn'; }
   else { chip.textContent = '🔌 Plug in keyboard'; chip.className = 'chip'; }
 }
 Input.onStatus(updateBar);
-$('#midi').addEventListener('click', () => { if (!Input.midiConnected) Input.initMidi(); });
+$('#midi').addEventListener('click', () => { if (!Input.midiConnected) Input.initMidi(true); });
+// Keep looking for the keyboard while it isn't found (only once access has been allowed, so Chrome never nags).
+setInterval(() => {
+  if (!document.getElementById('startscreen') && !Input.midiConnected && Input.permission === 'granted' && document.visibilityState === 'visible') Input.initMidi(true);
+}, 4000);
 
 function screen({ title = '', back = null, keyboard = false, range = [48, 72] }) {
   newRun();
@@ -512,8 +518,27 @@ function parentScreen() {
 
   const status = h('p', { class: 'status' });
   const log = h('div', { class: 'notelog' });
+  const diag = h('div', { class: 'diag' });
   const paintStatus = () => {
-    status.textContent = Input.midiConnected ? `✅ Connected: ${Input.devices.join(', ')}` : Input.midiError || '❌ No USB keyboard detected. Plug it in (and turn it on), then wait a few seconds.';
+    const e = Input.midiError;
+    status.textContent = Input.midiConnected ? `✅ Connected: ${Input.devices.join(', ')}`
+      : e === 'BLOCKED' ? '❌ Chrome is blocking keyboard access for this app. See step 2 below.'
+      : e === 'NO_DEVICES' ? '❌ Chrome allowed access, but sees no keyboard on the USB cable.'
+      : e ? '❌ ' + e
+      : '⏳ Checking… tap “Connect keyboard”.';
+    const ua = navigator.userAgent;
+    const browser = /SamsungBrowser/.test(ua) ? 'Samsung Internet ❌ (use Chrome)' : /EdgA|Edg\//.test(ua) ? 'Edge' : /Firefox/.test(ua) ? 'Firefox ❌ (use Chrome)' : /Chrome\/(\d+)/.test(ua) ? `Chrome ${RegExp.$1} ✅` : 'Unknown';
+    const rows = [
+      ['Browser', browser],
+      ['Keyboard support in browser', navigator.requestMIDIAccess ? 'yes ✅' : 'no ❌'],
+      ['Permission', { granted: 'allowed ✅', denied: 'blocked ❌', prompt: 'not asked yet' }[Input.permission] || Input.permission],
+      ['Keyboards found', Input.devices.length ? Input.devices.join(', ') : 'none'],
+      ['Other USB music ports', Input.outputs.length ? Input.outputs.join(', ') : 'none'],
+      ['Installed app', matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches ? 'yes' : 'no (browser tab)'],
+    ];
+    if (Input.lastError) rows.push(['Error', Input.lastError]);
+    diag.innerHTML = '';
+    diag.append(h('table', {}, ...rows.map(([k, v]) => h('tr', {}, h('td', {}, k), h('td', {}, v)))));
   };
   paintStatus();
   const offStatus = Input.onStatus(paintStatus);
@@ -567,8 +592,19 @@ function parentScreen() {
       h('p', { class: 'muted' }, 'Play keys on the piano: they should appear here.'),
       log,
       h('div', { class: 'btns' },
-        h('button', { class: 'btn', onclick: () => { status.textContent = 'Connecting…'; Input.initMidi(); } }, '🔄 Connect keyboard'),
+        h('button', { class: 'btn', onclick: () => { status.textContent = 'Connecting…'; Input.initMidi(true); } }, '🔄 Connect keyboard'),
         calibrate),
+      h('details', { class: 'help' },
+        h('summary', {}, '🔧 Not connecting? Details and fixes'),
+        diag,
+        h('ol', { html:
+          '<li><b>Use Chrome.</b> The app must be opened in Google Chrome or installed from Chrome.</li>' +
+          '<li><b>Allow access:</b> tap the icon left of the web address (or Chrome ⋮ → Settings → Site settings → <i>MIDI devices</i>) and set this site to <b>Allow</b>.</li>' +
+          '<li><b>Fully close the app</b> (swipe it away from recent apps) with the keyboard already plugged in and switched on, then open it again.</li>' +
+          '<li>When you plug in, Android may show a <b>“USB” pop-up or notification</b>. Choose <b>MIDI</b> if offered, and do not choose charging-only.</li>' +
+          '<li>Some tablets need <b>OTG</b> switched on: Android Settings → search “OTG”.</li>' +
+          '<li>Check the <b>keyboard’s USB port</b>: it must be the square “USB to Host” port, not a USB-A “USB to Device” port for memory sticks. Some keyboards also need a <b>MIDI / USB setting</b> turned on.</li>' +
+          '<li>If “Other USB music ports” shows something but “Keyboards found” shows none, the keyboard is connected but not sending notes: check its MIDI settings.</li>' })),
       h('p', { class: 'muted' }, 'Calibrate only if the screen shows a different note than the key pressed. Tip: put a small sticker on the real middle C!')),
     h('section', {},
       h('h2', {}, '⚙️ Settings'),
