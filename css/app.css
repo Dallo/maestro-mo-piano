@@ -21,6 +21,12 @@ body:not(.with-kb) #kbwrap { display: none; }
 .iconbtn { font-size: 30px; background: #fff; border-radius: 16px; width: 56px; height: 48px; box-shadow: 0 3px 0 #d8d4ee; }
 .chip { background: #fff; padding: 8px 14px; border-radius: 999px; font-weight: 800; box-shadow: 0 2px 0 #e0ddf3; white-space: nowrap; }
 .chip.ok { background: #dcfce7; }
+.miclive { display: flex; align-items: center; gap: 14px; margin: 10px 0; }
+.meter { flex: 1; max-width: 320px; height: 18px; background: #eee; border-radius: 9px; overflow: hidden; }
+.meter-fill { height: 100%; width: 0; background: linear-gradient(90deg, #22c55e, #ffd60a, #ff4d6d); transition: width .08s; }
+.heard { font-size: 40px; font-weight: 900; min-width: 90px; }
+.heard.pop { animation: pop .3s ease-out; }
+.parent input[type=range] { width: 220px; }
 .chip.warn { background: #fef3c7; cursor: pointer; }
 .help summary { font-weight: 800; cursor: pointer; margin: 12px 0 6px; }
 .help li { margin: 6px 0; }

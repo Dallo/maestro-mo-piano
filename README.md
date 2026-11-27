@@ -18,7 +18,19 @@ then teaches songs with glowing keys, finger numbers and lyrics.
    - if the screen shows a different note than the key pressed, tap **Calibrate middle C**.
 6. **Tip:** put a small sticker on the real middle C. Lessons talk about it a lot.
 
-## If the keyboard isn't detected
+## Keyboards without USB-MIDI (e.g. MyLek MY61KB): microphone mode
+
+Many beginner keyboards can't send notes over USB. The app can **listen through the tablet's
+microphone** instead (on by default). Allow the microphone when Chrome asks. The top bar then shows **🎤 Listening**.
+For best results:
+- put the tablet near the keyboard's speakers
+- set the keyboard volume to medium, with the Piano sound
+- turn off rhythms, demos and the accompaniment
+- play one key at a time in a quiet room
+
+Grown-ups → **Listen with the microphone** has a live meter, the note it heard, and a sensitivity slider.
+
+## If a USB-MIDI keyboard isn't detected
 
 - Use **Google Chrome** (not Samsung Internet or Firefox).
 - Make sure the keyboard is on, then unplug and replug the cable. Tap **🔄 Connect keyboard** in Grown-ups.

@@ -3,7 +3,7 @@ const VERSION = 'mo-v1';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/audio.js', 'js/speech.js', 'js/input.js', 'js/keyboard.js', 'js/hand.js',
-  'js/lessons.js', 'js/songs.js', 'js/music.js', 'icons/icon-192.png', 'icons/icon-512.png',
+  'js/mic.js', 'js/lessons.js', 'js/songs.js', 'js/music.js', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 
 self.addEventListener('install', (e) => {

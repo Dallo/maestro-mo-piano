@@ -1,6 +1,7 @@
 import { Sound } from './audio.js';
 import { Speech } from './speech.js';
 import { Input } from './input.js';
+import { Mic } from './mic.js';
 import { Keyboard } from './keyboard.js';
 import { handSVG } from './hand.js';
 import { LESSONS, SONGS_UNLOCK_AFTER } from './lessons.js';
@@ -10,7 +11,7 @@ import { parseMelody, fitRange, letter, noteColor, pc, defaultFinger } from './m
 /* ---------------- storage ---------------- */
 const KEY = 'maestro-mo.v1';
 const defaults = () => ({
-  name: '', voice: true, appSound: false, names: true, anyOctave: true, offset: 0,
+  name: '', voice: true, appSound: false, names: true, anyOctave: true, offset: 0, mic: true, micSens: 5,
   lessons: {}, songs: {}, stickers: [], unlockAll: false, custom: [],
 });
 const store = (() => {
@@ -72,7 +73,12 @@ kb.setShowNames(store.names);
 Input.offset = store.offset;
 Speech.setEnabled(store.voice);
 
-Input.onNote((n, src, vel) => { if (src !== 'midi' || store.appSound) Sound.play(n, 0.8, 0, src === 'midi' ? vel : 0.8); });
+// Touch and computer keys make sound on the tablet. The real keyboard makes its own sound
+// (heard by the mic or sent over USB), so it is only echoed if a grown-up turns that on.
+Input.onNote((n, src, vel) => {
+  if (src === 'touch' || src === 'pc') Sound.play(n, 0.8, 0, 0.8);
+  else if (src === 'midi' && store.appSound) Sound.play(n, 0.8, 0, vel);
+});
 
 function totalStars() {
   return Object.values(store.lessons).reduce((a, b) => a + b, 0) + Object.values(store.songs).reduce((a, b) => a + b, 0);
@@ -81,12 +87,19 @@ function updateBar() {
   $('#starcount').textContent = totalStars();
   const chip = $('#midi');
   if (Input.midiConnected) { chip.textContent = '🎹 Keyboard ready'; chip.className = 'chip ok'; }
+  else if (Mic.active) { chip.textContent = '🎤 Listening'; chip.className = 'chip ok'; }
+  else if (store.mic && Mic.error) { chip.textContent = '⚠️ Microphone off: tap'; chip.className = 'chip warn'; }
   else if (Input.midiError === 'BLOCKED') { chip.textContent = '⚠️ Keyboard blocked: tap'; chip.className = 'chip warn'; }
   else if (Input.midiError && Input.midiError !== 'NO_DEVICES') { chip.textContent = '⚠️ Use Chrome'; chip.className = 'chip warn'; }
   else { chip.textContent = '🔌 Plug in keyboard'; chip.className = 'chip'; }
 }
 Input.onStatus(updateBar);
-$('#midi').addEventListener('click', () => { if (!Input.midiConnected) Input.initMidi(true); });
+Mic.onChange(updateBar);
+$('#midi').addEventListener('click', () => {
+  if (Input.midiConnected) return;
+  if (store.mic && !Mic.active) Mic.start();
+  else Input.initMidi(true);
+});
 // Keep looking for the keyboard while it isn't found (only once access has been allowed, so Chrome never nags).
 setInterval(() => {
   if (!document.getElementById('startscreen') && !Input.midiConnected && Input.permission === 'granted' && document.visibilityState === 'visible') Input.initMidi(true);
@@ -338,8 +351,9 @@ async function followSeq(r, notes, { lane, mode = 'follow', exact = false }) {
     if (mode === 'follow') showHint(); else kb.clearHighlights();
     await r.wait((done) => {
       let hintT = mode === 'alone' ? setTimeout(showHint, 4000) : null;
-      const off = Input.onNote((n) => {
-        if (matches(n, x.n, exact)) { kb.flash(n, 'good'); done(); return; }
+      const off = Input.onNote((n, src) => {
+        // The microphone can mistake the octave, so any octave counts for it.
+        if (matches(n, x.n, exact && src !== 'mic')) { kb.flash(n, 'good'); done(); return; }
         mistakes++;
         kb.flash(n, 'bad');
         if (exact && pc(n) === pc(x.n) && Date.now() - lastNag > 4000) {
@@ -511,6 +525,53 @@ function parentGate() {
   if (v != null && +v === a * b) parentScreen();
 }
 
+function micSection() {
+  const status = h('p', { class: 'status' });
+  const bar = h('div', { class: 'meter-fill' });
+  const heard = h('div', { class: 'heard' }, '–');
+  const paint = () => {
+    status.textContent = !store.mic ? 'Microphone listening is off.'
+      : Mic.active ? '✅ Listening. Play one key at a time and watch the note below.'
+      : Mic.error ? '❌ ' + Mic.error : '⏳ Starting the microphone…';
+  };
+  paint();
+  const offChange = Mic.onChange(paint);
+  const offNote = Input.onNote((n, src) => {
+    if (src !== 'mic') return;
+    heard.textContent = `${letter(n)}${Math.floor(n / 12) - 1}`;
+    heard.style.color = noteColor(n);
+    heard.classList.remove('pop'); void heard.offsetWidth; heard.classList.add('pop');
+  });
+  const meter = setInterval(() => (bar.style.width = Math.round(Mic.level * 100) + '%'), 80);
+  run.wait(() => () => { offChange(); offNote(); clearInterval(meter); }).catch(() => {});
+
+  const sens = h('input', { type: 'range', min: 1, max: 10, value: store.micSens,
+    oninput: (e) => { store.micSens = Mic.sensitivity = +e.target.value; save(); } });
+
+  return h('section', {},
+    h('h2', {}, '🎤 Listen with the microphone'),
+    h('label', { class: 'row' },
+      h('input', { type: 'checkbox', checked: store.mic, onchange: (e) => {
+        store.mic = e.target.checked; save();
+        if (store.mic) Mic.start(); else Mic.stop();
+        paint(); updateBar();
+      } }),
+      'The tablet listens to the piano to hear which key was played'),
+    status,
+    h('div', { class: 'miclive' }, h('div', { class: 'meter' }, bar), h('span', { class: 'muted' }, 'Heard:'), heard),
+    h('label', { class: 'row' }, 'Sensitivity: 🔇', sens, '🔊'),
+    h('div', { class: 'btns' }, h('button', { class: 'btn', onclick: () => { Mic.stop(); Mic.start(); } }, '🔄 Restart microphone')),
+    h('details', { class: 'help' },
+      h('summary', {}, '💡 Tips for good listening'),
+      h('ol', { html:
+        '<li>Put the tablet <b>close to the keyboard’s speakers</b>, with the tablet’s microphone side facing the keyboard.</li>' +
+        '<li>Set the keyboard volume to <b>medium</b>, with the <b>Piano</b> sound, and turn off rhythms, demos and the accompaniment.</li>' +
+        '<li>A <b>quiet room</b> works best (no TV).</li>' +
+        '<li>Play <b>one key at a time</b>, and let go before the next one.</li>' +
+        '<li>If it misses notes, move the slider toward 🔊. If it hears notes nobody played, move it toward 🔇.</li>' +
+        '<li>If the note shown is the right letter but a different number (e.g. C5 instead of C4), that is fine: the app accepts it.</li>' })));
+}
+
 function parentScreen() {
   screen({ title: 'Grown-ups', back: home });
   const toggle = (key, label, after) => h('label', { class: 'row' },
@@ -586,8 +647,10 @@ function parentScreen() {
       h('h2', {}, '👦 Child'),
       h('label', { class: 'row' }, 'Name (stays on this tablet only): ',
         h('input', { value: store.name, maxlength: 20, oninput: (e) => { store.name = e.target.value; save(); } }))),
+    micSection(),
     h('section', {},
-      h('h2', {}, '🎹 Keyboard connection'),
+      h('h2', {}, '🎹 USB keyboard connection'),
+      h('p', { class: 'muted' }, 'Only for keyboards with USB-MIDI. Keyboards like the MyLek MY61KB use the microphone above instead.'),
       status,
       h('p', { class: 'muted' }, 'Play keys on the piano: they should appear here.'),
       log,
@@ -649,6 +712,8 @@ $('#start').addEventListener('click', async () => {
   $('#startscreen').remove();
   home();
   Input.initMidi();
+  Mic.sensitivity = store.micSens;
+  if (store.mic) Mic.start();
   keepAwake();
   // Best effort only: never wait on these (some browsers leave the promise pending).
   try {

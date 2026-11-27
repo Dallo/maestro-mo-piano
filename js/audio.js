@@ -42,11 +42,17 @@ function play(midi, dur = 0.7, when = 0, vel = 0.8) {
     o.stop(t + len + 0.6);
   }
   lp.connect(g).connect(master);
+  busyUntil = Math.max(busyUntil, t + len + 0.45);
 }
+
+// The microphone ignores sounds while the tablet itself is playing.
+let busyUntil = 0;
+const isBusy = () => !!ctx && ctx.currentTime < busyUntil;
+const getContext = () => ctx;
 
 function sfx(kind) {
   if (kind === 'yay') [72, 76, 79, 84].forEach((n, i) => play(n, 0.25, i * 0.09, 0.6));
   else if (kind === 'ding') play(84, 0.2, 0, 0.4);
 }
 
-export const Sound = { ensure, play, sfx };
+export const Sound = { ensure, play, sfx, isBusy, getContext };
